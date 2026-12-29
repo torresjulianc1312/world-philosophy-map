@@ -18,8 +18,6 @@ Four identity labels on three living people do not have a published source yet. 
 
 ## How it is made
 
-The files are in the `world-philosophy-map` folder.
-
 - `index.html`: the page and its styles
 - `app.js`: the map, cards, search, and filters
 - `data/`: people, links, movements, and ideas
