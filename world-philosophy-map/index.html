@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>An Attempt at a World Philosophy Map</title>
+<meta name="claude:search" content="An interactive atlas of the history of philosophy, begun with the Western tradition and now being widened to the traditions of the whole world. Time runs left to right and schools of thought run top to bottom. Philosophers are towns joined by routes for taught, influenced, and argued against, with many Latin American and Mexican thinkers. Search, filter, zoom, trace influence through generations, and open a full card for every person, school, movement, and idea, with free texts and further reading. Also a philosophy timeline, network graph, or family tree of philosophers.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Encode+Sans+Semi+Condensed:wght@400;500;600;700&family=Piazzolla:ital,opsz,wght@0,8..30,400..700;1,8..30,400..600&display=swap">
+<style>
+/* An engraved chart, colored by hand along its borders: white paper, one ink, a pigment for each school. Pigments live in app.js.
+   Piazzolla is for reading, Encode Sans for names, labels, and buttons. */
+:root{color-scheme:light dark;
+ --panel:light-dark(#ffffff,#181b21);--paper:light-dark(#fdfdfb,#14171c);--soft:light-dark(#f1f3f3,#242932);
+ --ink:light-dark(#1b2026,#edf0f2);--muted:light-dark(#535d68,#a9b3bd);--rule:light-dark(#d9dddf,#363d47);
+ --link:light-dark(#1c4f86,#8dc0f0);--c:var(--ink);
+ --display:'Piazzolla','Iowan Old Style','Palatino Linotype',Georgia,serif;--text:'Encode Sans Semi Condensed','Segoe UI',sans-serif;
+ --head:58px;--side:440px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--panel);color:var(--ink);font:400 15.5px/1.45 var(--text);overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
+a:hover{text-decoration-color:currentColor;text-decoration-thickness:2px}
+h2,h3,h4,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+:focus-visible{outline:2.5px solid var(--link);outline-offset:2px;border-radius:2px}
+h2:focus{outline:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.bar{position:relative;z-index:5;height:var(--head);display:flex;align-items:center;gap:12px;padding:0 max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--rule)}
+.bar h1{margin:0;font:600 23px/1 var(--display)}
+.bar h1 a{color:inherit;text-decoration:none;display:block;padding:12px 0}
+.find{position:relative;flex:1;max-width:300px;margin-left:14px}
+.find input{width:100%;height:42px;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;padding:0 12px 0 32px;background:none;color:var(--ink);font-size:16px}
+.find input::placeholder{color:var(--muted);opacity:1}
+.find input:focus{outline:0;border-bottom-width:2.5px}
+.find svg{position:absolute;left:3px;top:11px;width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.8;pointer-events:none}
+.hits{position:absolute;top:47px;left:0;right:0;max-height:min(70vh,470px);overflow:auto;background:var(--panel);border:1px solid var(--rule);box-shadow:0 12px 32px #17222e26}
+.hits li{display:grid;padding:8px 14px;cursor:pointer;line-height:1.3}
+.hits li[aria-selected=true],.hits li:hover{background:var(--soft)}
+.hits small{font-size:14px;color:var(--muted)}
+.hits .none{cursor:default}
+.tool{flex:none;height:42px;padding:0 15px;border:1px solid var(--rule);border-radius:2px;font-weight:600;white-space:nowrap}
+.tool:hover{background:var(--soft)}.tool[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.tool b{margin-left:7px;font-weight:700;color:var(--link)}.tool[aria-pressed=true] b{color:inherit}
+.tool.open-find,.tool.keytool,.find .shut{display:none}
+
+main{position:absolute;inset:var(--head) 0 0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) var(--side)}
+.map{position:relative;overflow:hidden;background:var(--paper)}
+#map{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#map.drag{cursor:grabbing}#map.over{cursor:pointer}
+.zoom{position:absolute;right:14px;bottom:calc(14px + var(--lift,0px));display:grid;background:var(--panel);border:1px solid var(--rule);border-radius:2px}
+.zoom button{width:44px;height:44px;display:grid;place-items:center}
+.zoom button+button{border-top:1px solid var(--rule)}
+.zoom button:hover{background:var(--soft)}
+.zoom svg{width:19px;height:19px;stroke:var(--ink);fill:none;stroke-width:1.9}
+.legend{display:flex;align-items:center;margin-left:auto;font-size:14px;line-height:1.2}
+.legend button{display:flex;align-items:center;gap:8px;height:44px;padding:0 9px;white-space:nowrap}
+.legend button:hover{background:var(--soft)}.legend button[aria-pressed=true]{background:var(--ink);color:var(--panel)}.legend button[aria-pressed=true] svg{--panel:var(--ink)}
+.legend svg{flex:none;width:40px;height:16px;overflow:visible}
+.status{position:absolute;left:14px;bottom:calc(14px + var(--lift,0px));display:flex;align-items:center;gap:10px;max-width:calc(100% - 90px);padding:3px 3px 3px 14px;border-radius:2px;background:var(--ink);color:var(--panel);font-weight:500}
+.status button{height:38px;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
+.tip{position:absolute;z-index:2;max-width:290px;padding:8px 12px 9px;background:var(--ink);color:var(--panel);font:400 15px/1.35 var(--display);pointer-events:none}
+.tip b{display:block;font:600 14px/1.35 var(--text)}
+.load{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;color:var(--muted)}
+.load i{display:block;width:220px;height:3px;background:linear-gradient(var(--link) 0 0) 0/var(--got,4%) no-repeat var(--rule)}
+
+.side{position:relative;z-index:3;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--panel);border-left:1px solid var(--rule)}
+.grip{display:none}
+.nav{position:sticky;top:0;z-index:3;display:flex;align-items:center;height:48px;padding:0 14px 0 26px;background:var(--panel)}
+.nav button{height:44px;padding:0 10px;margin-left:-10px;color:var(--link);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav button:hover{text-decoration:underline;text-underline-offset:3px}
+.nav .x{margin:0 0 0 auto;flex:none}
+.scroll{position:relative;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(48px,env(safe-area-inset-bottom,0px))}
+.pad{padding:0 26px}
+#start{padding-top:20px}
+/* the top of a card is the edge of its school's band */
+.head{padding:20px 26px 0;border-top:1.5px solid color-mix(in srgb,var(--c) 70%,transparent);background:linear-gradient(color-mix(in srgb,var(--c) 21%,var(--panel)),color-mix(in srgb,var(--c) 8%,var(--panel)) 13px,var(--panel) 34px)}
+.head h2,.pad>h2{font:600 34px/1.06 var(--display);letter-spacing:-.005em;text-wrap:balance;overflow-wrap:break-word}
+.life{margin-top:9px;color:var(--muted);line-height:1.45}
+.school{display:flex;align-items:center;gap:11px;margin-top:9px;padding-left:4px;line-height:1.25}
+.school a{color:var(--ink);font-weight:600;text-decoration-color:var(--c);text-decoration-thickness:2px}
+article p,article dd,.says{font-family:var(--display)}
+article p{font-size:17px;line-height:1.52}
+article .life{font:400 15.5px/1.45 var(--text)}article .pos{margin-top:9px;font:400 15.5px/1.4 var(--text);color:var(--muted)}.how{margin-top:14px;font:400 15.5px/1.45 var(--text)}.how .flag{font-weight:600}.fam{margin:14px 0 8px;font:600 14.5px/1.3 var(--text);color:var(--muted)}.lnk{padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}article .school{font:400 15.5px/1.25 var(--text)}
+article .idea{margin-top:18px;font-size:21px;line-height:1.4}
+article p a,.gloss a{color:inherit;text-decoration-color:var(--link);text-decoration-thickness:1.5px}
+article p a:hover{color:var(--link)}
+.pad p+p,.pad ul+p{margin-top:12px}
+.pad h3{margin:32px 0 8px;font:600 22px/1.2 var(--display);color:var(--c)}
+#start h3{color:inherit}
+.pad h4{margin:24px 0 5px;font:600 15.5px/1.25 var(--text)}
+.pad h4 small{font-size:inherit;font-weight:400;color:var(--muted)}
+/* where am I in the card: every section, the present one marked, always at hand */
+.jump{position:sticky;top:47px;z-index:2;display:flex;gap:2px;margin:20px -26px 0;padding:0 16px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--rule);scrollbar-width:none}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;height:44px;padding:3px 10px 0;border-bottom:3px solid transparent;font-weight:500;color:var(--muted);white-space:nowrap}
+.jump button:hover{color:var(--ink)}
+.jump button[aria-current=true]{color:var(--ink);font-weight:600;border-color:var(--c)}
+.jump small,.chip small{font-size:inherit;font-weight:400;color:var(--muted)}
+.trace{display:flex;flex-wrap:wrap;gap:8px}.trace:empty{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:4px 15px;border-radius:2px;border:1px solid color-mix(in srgb,var(--ink) 45%,transparent);color:var(--ink);font-weight:600;text-decoration:none}
+.btn:hover{background:var(--ink);color:var(--panel)}
+.rel h4{display:flex;align-items:center;gap:12px}
+.rel svg,.key svg{flex:none;width:52px;height:16px;overflow:visible}
+#view a,#start a{padding-block:4px}  /* every link in running text is at least 24 px high to the touch */
+.rel li{padding:7px 0 8px}.rel li+li{border-top:1px solid var(--rule)}
+.who{display:flex;align-items:baseline;gap:9px;min-height:24px;color:var(--ink);font-size:16px;text-decoration:none}
+.who b{font-weight:600;text-decoration:underline;text-decoration-color:var(--c);text-decoration-thickness:2px;text-underline-offset:3px}.who:hover b{text-decoration-thickness:3px}
+.who small{font-size:14px;font-weight:400;color:var(--muted)}
+.rel li span{display:block;font:400 16.5px/1.42 var(--display)}
+.rel .mark{display:inline-flex;align-items:center;gap:8px;min-height:30px;font-size:14px;color:var(--muted)}
+.rel .mark svg{width:34px}
+.works>li{padding:11px 0}.works>li+li{border-top:1px solid var(--rule)}
+.works cite{font:italic 500 19px/1.35 var(--display)}
+.works p{margin-top:2px;font-size:16.5px;line-height:1.45}
+/* a source: how to open it first, then what it is */
+.src li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;padding:7px 0;line-height:1.35}
+.src a{font-weight:600;overflow-wrap:anywhere;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
+.src .en{font-style:normal;color:var(--ink)}
+.src span{display:block;font-size:14px;color:var(--muted)}
+.acc{grid-row:1;grid-column:1}
+.acc svg{display:block;width:21px;height:21px;margin-top:-1px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linejoin:round;stroke-linecap:round}
+.acc.open{color:light-dark(#1d6b45,#7fd3a5)}.acc.library{color:light-dark(#8a4a12,#e5b073)}
+.says{margin-top:10px;padding-left:14px;border-left:2px solid var(--c)}
+article .says{font-size:16.5px;line-height:1.5}
+.flow li{display:inline}.flow li:not(:last-child)::after{content:', '}
+.flow{font-size:16px;line-height:2.1}
+article .ask{font:italic 500 21px/1.42 var(--display)}
+.facts{display:grid;grid-template-columns:88px minmax(0,1fr);gap:6px 14px;margin-top:34px;padding-top:16px;border-top:1px solid var(--rule);line-height:1.4}
+.facts dt{color:var(--muted)}article .facts dd{font-family:var(--text)}
+article .partly{margin:10px 0 12px;font:400 15.5px/1.45 var(--text)}article .note,.note{margin-top:16px;font-family:var(--text);font-size:14.5px;line-height:1.45;color:var(--muted)}
+.dot{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.dot.la{background:radial-gradient(circle,var(--panel) 0 2.2px,var(--c) 2.9px)}
+.dot.ring{outline:1.5px solid var(--ink);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:3px 13px;border:1px solid var(--rule);border-radius:2px;line-height:1.2}
+.chip:hover{background:var(--soft)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}.chip[aria-pressed=true] small{color:inherit}
+.key{display:grid;gap:9px;margin-top:16px}
+.key li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center;line-height:1.35}
+.go li{padding:6px 0;line-height:1.4}
+.go a{font-weight:600}
+summary{min-height:44px;margin-top:20px;display:flex;align-items:center;font-weight:600;color:var(--link);cursor:pointer}
+.people li a{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;padding-left:4px;color:var(--ink);text-decoration:none;line-height:1.2}
+.people li+li{border-top:1px solid var(--rule)}
+.people b{font-weight:500}.people li a:hover b{text-decoration:underline;text-underline-offset:3px}
+.people small{font-size:14.5px;color:var(--muted)}
+.steps{display:flex;align-items:center;gap:12px}
+.steps button{width:44px;height:44px;border-radius:2px;border:1px solid var(--rule);font-size:23px;line-height:1;text-align:center}
+.steps+.trace{margin-top:14px}
+.steps button:disabled{opacity:.35;cursor:default}
+.gen li{padding:6px 0;line-height:1.35}.gen a{font-weight:600}.gen small{display:block;font-size:14.5px;color:var(--muted)}
+
+@media (max-width:1180px){.legend{display:none;position:absolute;left:0;right:0;top:100%;height:44px;margin:0;justify-content:center;gap:6px;background:var(--panel);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);box-shadow:0 6px 16px #17222e1a}.keyed .legend{display:flex}.tool.keytool{display:block}.find{margin-left:auto;max-width:400px}}
+@media (max-width:900px){
+ :root{--head:54px}
+ main{display:block}
+ .map{position:absolute;inset:0}
+ .find{margin-left:auto;max-width:400px}
+ .side{position:absolute;left:0;right:0;bottom:0;height:var(--sheet,30%);grid-template-rows:22px minmax(0,1fr);border-left:0;border-top:1px solid var(--rule);box-shadow:0 -8px 28px #17222e1f;transition:height .24s ease-out;overflow:hidden}
+ .side.pull{transition:none}
+ .grip{display:block;touch-action:none}
+ .grip button{display:block;width:100%;height:22px;position:relative}
+ .grip button::after{content:'';position:absolute;left:50%;top:9px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:var(--rule)}
+ .nav{height:44px;padding:0 10px 0 20px}
+ .pad{padding:0 20px}#start{padding-top:10px}.head{padding:16px 20px 0}.head h2,.pad>h2{font-size:30px}
+ .jump{top:43px;margin:18px -20px 0;padding:0 10px}
+ article .idea{margin-top:14px;font-size:20px}
+ .scroll .pad{max-width:700px}
+}
+@media (max-width:620px){
+ .bar{gap:8px;padding-left:20px;padding-right:12px}
+ .legend{gap:0;justify-content:space-between;padding:0 4px;font-size:13.5px}.legend button{gap:5px;padding:0 5px;white-space:normal;line-height:1.05}.legend svg{width:26px}
+ .zoom{grid-auto-flow:column}.zoom button+button{border-top:0;border-left:1px solid var(--rule)}
+ .bar h1{font-size:15px;line-height:1.06;margin-right:auto;text-wrap:balance}.bar h1 a{padding:2px 0}
+ .tool{padding:0 10px}
+ .tool.open-find{display:block}
+ .find{display:none;max-width:none;margin:0}
+ .finding .find{display:block}.finding .bar h1,.finding .tool{display:none}
+ .find .shut{display:block;position:absolute;right:0;top:0;height:42px;padding:0 12px;color:var(--link);font-weight:600}
+ .find input{padding-right:70px}
+ .hits{max-height:60vh}
+}
+ .draft{margin:0 0 16px;padding:10px 12px;border:1px solid var(--rule);background:var(--soft);font-size:15px}.draft a{color:var(--link)}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1><a href="#start">An Attempt at a World Philosophy Map</a></h1>
+  <div class="legend" id="legend" role="group" aria-label="What the lines mean. Choose one to bring that kind forward.">
+    <button type="button" data-only="t" aria-pressed="false"><svg viewBox="0 0 52 16" data-key="t"></svg>Taught</button>
+    <button type="button" data-only="i" aria-pressed="false"><svg viewBox="0 0 52 16" data-key="i"></svg>Influenced</button>
+    <button type="button" data-only="a" aria-pressed="false"><svg viewBox="0 0 52 16" data-key="a"></svg>Argued against</button>
+    <button type="button" data-only="d" aria-pressed="false"><svg viewBox="0 0 52 16" data-key="u"></svg>Disputed</button>
+  </div>
+  <div class="find" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+    <input id="q" type="search" placeholder="Search people, schools, ideas" aria-label="Search people, schools, movements, and ideas" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hits">
+    <button class="shut" id="shut" type="button">Close</button>
+    <ul class="hits" id="hits" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
+  <button class="tool keytool" id="keybtn" type="button" aria-pressed="false" aria-controls="legend">Key</button>
+  <button class="tool open-find" id="openfind" type="button">Search</button>
+  <button class="tool" id="filterbtn" type="button" aria-pressed="false">Filters<b id="fcount" hidden></b></button>
+</header>
+<main>
+  <div class="map" id="mapbox">
+    <canvas id="map" tabindex="0" role="img" aria-label="Map of philosophers. Time runs left to right, schools of thought run top to bottom. Arrow keys move it, plus and minus zoom. Every card can also be reached through Search or the list under Filters."></canvas>
+    <div class="load" id="load"><span id="loadtext">Loading the map</span><i></i></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="status" id="status" hidden><span></span><button type="button">Clear filters</button></div>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" data-zoom="1.7" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+      <button type="button" data-zoom=".6" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+      <button type="button" data-zoom="0" aria-label="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </div>
+  <aside class="side" id="side" aria-label="Card">
+    <div class="grip" id="grip"><button type="button" id="gripbtn" aria-label="Make the card taller or shorter"></button></div>
+    <div class="scroll" id="scroll">
+      <div class="nav" id="nav" hidden><button type="button" id="back"></button><span id="here"></span><button type="button" class="x" id="close" hidden>Close</button></div>
+      <section id="start" class="pad">
+        <p class="draft"><b>Draft, facts still being checked.</b> Some cards, links, and labels have errors. <a href="https://github.com/torresjulianc1312/world-philosophy-map/issues" target="_blank" rel="noopener">Comment on GitHub</a>. <a href="https://github.com/torresjulianc1312/world-philosophy-map" target="_blank" rel="noopener">See the code</a>.</p>
+        <h2 tabindex="-1">Who shaped whom, and who argued back</h2>
+        <p style="margin-top:11px">Time runs from left to right. Each band is a school of thought, as wide as its share of the thinkers born around that time. Every dot is a philosopher, and bigger dots have more connections.</p>
+        <p>The bands run from the Americas at the top through Africa, Europe, and West and South Asia to East Asia at the bottom. Color shows the family a band belongs to. Putting time first is the map's own habit: some traditions, such as those of Vine Deloria Jr. and Leroy Little Bear, put place first.</p>
+        <p>Zoom in to bring out more names. Choose a dot, a line, or any name on the map to open its card.</p>
+        <ul class="key">
+          <li><svg viewBox="0 0 52 16" data-key="t"></svg><span><b>Taught.</b> The arrow points to the student.</span></li>
+          <li><svg viewBox="0 0 52 16" data-key="i"></svg><span><b>Influenced.</b> The arrow points to the person influenced.</span></li>
+          <li><svg viewBox="0 0 52 16" data-key="a"></svg><span><b>Argued against.</b> The bar sits by the person criticized.</span></li>
+          <li><svg viewBox="0 0 52 16" data-key="c"></svg><span><b>Compared.</b> A dotted line with no arrow: two thinkers set side by side, with no contact between them on record.</span></li>
+          <li><svg viewBox="0 0 52 16" data-key="u"></svg><span><b>Disputed.</b> A broken line with a question mark: scholars disagree about this link.</span></li>
+          <li><svg viewBox="0 0 52 16" data-key="l"></svg><span><b>Light center.</b> A Latin American thinker.</span></li>
+          <li><svg viewBox="0 0 52 16" data-key="r"></svg><span><b>Ring.</b> A woman, a queer thinker, or someone set apart by race, ethnicity, nation, slavery, or caste, where a source documents it.</span></li>
+        </ul>
+        <h3>See one group</h3>
+        <div class="chips"><button type="button" class="chip" data-show="region:LA">Latin America</button><button type="button" class="chip" data-show="region:MX">Mexico</button><button type="button" class="chip" data-show="group:W">Women</button><button type="button" class="chip" data-show="group:Q">Queer thinkers</button><button type="button" class="chip" data-show="group:BLK">Black thinkers</button><button type="button" class="chip" data-show="group:IND">Indigenous thinkers</button><button type="button" class="chip" data-show="trad:PS">Psychoanalysis</button></div>
+        <h3>Good places to start</h3>
+        <ul class="go" id="go">
+          <li><a href="#plato">Plato</a> and the people who watch shadows on a wall.</li>
+          <li><a href="#after-aristotle">Where did Aristotle’s ideas go?</a> Follow them forward through 2,300 years.</li>
+          <li><a href="#sor-juana">Sor Juana Inés de la Cruz</a> defends the right to study in the 1600s.</li>
+          <li><a href="#link-wollstonecraft-rousseau-a">Why did Wollstonecraft take on Rousseau?</a> One line on the map, opened up.</li>
+          <li><a href="#idea-lo-mexicano">Is there a typical way of being Mexican?</a> Several famous answers and two sharp replies.</li>
+          <li><a href="#before-dussel">What led to Enrique Dussel?</a> Follow influence back through several generations.</li>
+          <li><a href="#idea-zozobra">What is zozobra?</a> A mood that became an idea.</li>
+        </ul>
+        <h3>About the reading links</h3>
+        <p>Each card lists places to read the philosopher’s own words. Some are free, some ask for a free account, and some sit in databases that need library access. Many public and university libraries let their readers sign in to those from home.</p>
+        <h3>How the explanations were checked</h3>
+        <p>Each explanation was compared, sentence by sentence, with the published sources named under Checked against on its card. Most are scholarly encyclopedias. Where those say little, the comparison used articles, and sometimes only an abstract could be read. A point that these sources leave out rests on the philosopher’s own works. What sources in other languages say is summed up in English, and titles in brackets are our translations.</p>
+        <p class="note"><span id="sofar"></span> Ideas are paraphrased, and claims that scholars dispute are marked.</p>
+        <details><summary id="everysum">Everyone on the map</summary><ul class="people" id="everyone"></ul></details>
+      </section>
+      <section id="view" aria-live="polite" hidden></section>
+    </div>
+  </aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
