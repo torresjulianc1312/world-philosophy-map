@@ -1,6 +1,6 @@
 # An Attempt at a World Philosophy Map
 
-An interactive map of 717 thinkers and 3,240 links between them, for curious readers with no philosophy training.
+An interactive map of 722 thinkers and 3,262 links between them, for curious readers with no philosophy training.
 
 **This is a draft. Facts are still being checked.** In a random sample of 72 cards, 18 had at least one wrong line. Many links have not been checked twice.
 
